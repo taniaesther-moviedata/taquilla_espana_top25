@@ -30,7 +30,8 @@ import pandas as pd  # noqa: E402
 
 from generar_boletin import (  # noqa: E402
     ALTO, ANCHO, BRONCE, CARDO, DIR_BOLETINES, FONDO, GRIS_TEXTO, HISTORICO,
-    LAVANDA, LAVANDA_TEXTO, MARGEN, NEGRO, RAIZ, SERIF, TAN, ajustar, color_signo, etiqueta_finde,
+    LAVANDA, LAVANDA_TEXTO, MARGEN, NEGRO, RAIZ, SERIF, TAN, ajustar, ajustar_caja, color_signo,
+    etiqueta_finde,
     fmt_cuota, fmt_entero, fmt_millones, fmt_pct, nueva_pagina, periodo_largo, preparar_datos,
     tarjeta, texto,
 )
@@ -66,8 +67,10 @@ def preparar_textos(ax, b):
         # El mismo tamaño de etiqueta en las cuatro tarjetas: el mayor que quepa en todas.
         "etiquetas": etiquetas,
         "tam_etiqueta": min(ajustar(ax, e, w - 40, 14, 11, 1, peso="semibold")[1] for e in etiquetas),
-        "distribuidora": ajustar(ax, dist["distribuidora"], w - 40, 34, 18, 2, tam_una_linea=24,
-                                 fuente=SERIF),
+        # El nombre se ajusta al hueco entre la etiqueta y la cuota (ancho y alto),
+        # para que un nombre largo como «Diamond Films» no se monte sobre ellas.
+        "distribuidora": ajustar_caja(ax, dist["distribuidora"], w - 40, 48, 34, 14,
+                                      fuente=SERIF),
         "maximo": top10["recaudacion_eur"].max(),
         "findes": b.findes_trayectoria,
     }
@@ -118,7 +121,7 @@ def fotograma(ax, b, c, t):
         if lider:
             partes, tam = c["distribuidora"]
             texto(ax, x + 20, y0 + 66, "\n".join(partes), tam, NEGRO, SERIF, alpha=p,
-                  va="center", linespacing=1.05)
+                  va="center", linespacing=0.95)
         else:
             texto(ax, x + 20, y0 + 38, valor(p), 34, color_valor, SERIF, alpha=p)
         # Cifra de contraste y su explicación en dos líneas, para que no se monten.

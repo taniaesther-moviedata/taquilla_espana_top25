@@ -168,7 +168,7 @@
 
   <section class="tq-section" id="cuota-distribuidoras">
     <h2 class="tq-h2">Cuota de cada distribuidora en la recaudación del Top 25</h2>
-    <p class="tq-note">Suma de lo que recaudaron sus películas del Top 25 en el fin de semana elegido. Pulsa una barra para filtrar por esa distribuidora.</p>
+    <p class="tq-note">Suma de lo que recaudaron sus películas del Top 25 en el fin de semana elegido, con el número de películas de cada una. Pulsa una barra para filtrar por esa distribuidora.</p>
     <div class="tq-chart tq-chart-dist" data-draw="grafico-distribuidoras" data-source="distribuidoras" role="img" aria-label="Cuota de cada distribuidora en la recaudación del Top 25">—</div>
   </section>
 
@@ -756,9 +756,12 @@
       }
     });
     const izquierda = Math.min(maxNombre, d3.max(nombres.nodes(), (n) => n.getComputedTextLength()) || 80) + 10;
-    const etiqueta = (d) => `${fmtCuota(d.cuota_top25)} · ${fmtMillones(d.recaudacion_eur)}`;
-    const prueba = svg.append('text').attr('class', 'tq-barlabel').text(etiqueta(filas[0]));
-    const derecha = (prueba.node().getComputedTextLength() || 90) + 12;
+    // Cuota, importe y número de películas, con la misma abreviatura que el PDF del boletín.
+    const etiqueta = (d) => `${fmtCuota(d.cuota_top25)} · ${fmtMillones(d.recaudacion_eur)} · `
+      + `${fmtEntero(d.peliculas)} ${d.peliculas === 1 ? 'pel.' : 'pels.'}`;
+    // Se mide la etiqueta más larga (no solo la de la líder) para que ninguna se salga.
+    const prueba = svg.append('text').attr('class', 'tq-barlabel');
+    const derecha = (d3.max(filas, (d) => prueba.text(etiqueta(d)).node().getComputedTextLength()) || 90) + 12;
     prueba.remove();
     nombres.attr('x', izquierda - 10).attr('text-anchor', 'end');
 

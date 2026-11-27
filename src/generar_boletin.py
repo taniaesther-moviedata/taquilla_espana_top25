@@ -26,6 +26,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib import font_manager  # noqa: E402
 from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
 from matplotlib.patches import FancyBboxPatch  # noqa: E402
+import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -329,6 +330,64 @@ def ajustar(ax, s, ancho_max, tam, tam_min, lineas=2, tam_una_linea=None, fuente
     return [recortar(ax, s, ancho_max, tam_min, fuente, peso)], tam_min
 
 
+_TINTAS = {}
+
+
+def alto_tinta(lineas, tam, interlineado=1.15, fuente=None, peso="normal"):
+    """Alto de lo que realmente se pinta (de la letra más alta a la más baja), en puntos.
+
+    alto_lineas() mide la caja que reserva matplotlib, con mucho aire arriba y
+    abajo; para saber si un texto se monta sobre otro hay que medir la tinta.
+    """
+    clave = (tuple(lineas), tam, interlineado, fuente or SANS, peso)
+    if clave not in _TINTAS:
+        fig = plt.figure(figsize=(ANCHO / 100, 4), dpi=100)
+        fig.patch.set_visible(False)   # fondo transparente: solo cuenta la letra
+        fig.text(0.01, 0.5, "\n".join(lineas), fontsize=tam, family=fuente or SANS,
+                 weight=peso, linespacing=interlineado, va="center")
+        fig.canvas.draw()
+        pixeles = np.asarray(fig.canvas.buffer_rgba())[:, :, 3]
+        filas = np.where((pixeles > 0).any(axis=1))[0]
+        _TINTAS[clave] = filas.max() - filas.min() + 1 if len(filas) else 0
+        plt.close(fig)
+    return _TINTAS[clave]
+
+
+def ajustar_caja(ax, s, ancho_max, alto_max, tam, tam_min, interlineado=0.95, fuente=None,
+                 peso="normal"):
+    """Hace caber un texto en un hueco de ancho_max x alto_max (para tarjetas).
+
+    A diferencia de ajustar(), también mide el alto (de la tinta): dos líneas
+    grandes pueden caber de ancho pero montarse sobre la etiqueta o la cifra de
+    debajo. Busca el mayor tamaño en una línea y en dos líneas, y prefiere una
+    línea salvo que dos permitan una letra claramente mayor (más de 3 puntos).
+    El interlineado por defecto es bajo (0,95) porque Lora reserva mucho alto
+    por línea; hay que escribir el texto con ese mismo linespacing.
+    Devuelve (lista de líneas, tamaño de letra).
+    """
+    def cabe(lineas, t):
+        anchos = [ancho_texto(ax, linea, t, fuente, peso) for linea in lineas]
+        return (max(anchos) <= ancho_max
+                and alto_tinta(lineas, t, interlineado, fuente, peso) <= alto_max)
+
+    una = dos = None
+    t = tam
+    while t >= tam_min - 1e-9 and not (una and dos):
+        if una is None and cabe([s], t):
+            una = ([s], t)
+        if dos is None:
+            partes = en_dos_lineas(ax, s, ancho_max, t, fuente, peso)
+            if partes and cabe(partes, t):
+                dos = (partes, t)
+        t -= 0.5
+    if una and (dos is None or dos[1] - una[1] <= 3):
+        return una
+    if dos:
+        return dos
+    # Ni así cabe: dos líneas al tamaño mínimo, con «…» al final si hace falta.
+    return ajustar(ax, s, ancho_max, tam_min, tam_min, 2, fuente=fuente, peso=peso)
+
+
 def texto_ajustado(ax, x, y, s, ancho_max, tam, tam_min, lineas=2, tam_una_linea=None,
                    color=NEGRO, fuente=None, peso="normal", **kw):
     """Escribe un texto ajustado con ajustar() y devuelve su alto en puntos de diseño."""
@@ -495,10 +554,12 @@ def pagina_1(b):
         texto(ax, x + 16, y0 + 16, etq, tam_etq, LAVANDA_TEXTO if k == 4 else GRIS_TEXTO,
               peso="semibold" if k == 4 else "normal")
         # Los nombres de distribuidora pueden ir en dos líneas; las cifras, siempre en una.
+        # El nombre se ajusta al hueco entre la etiqueta (acaba en y0+36) y la cifra
+        # de debajo (empieza en y0+98), para que no se monte sobre ninguna.
         if k == 4:
-            partes, t = ajustar(ax, valor, dentro, 26, 14, 2, tam_una_linea=19, fuente=SERIF)
-            texto(ax, x + 16, y0 + 66, "\n".join(partes), t, color_valor, SERIF,
-                  va="center", linespacing=1.05)
+            partes, t = ajustar_caja(ax, valor, dentro, 44, 26, 13, fuente=SERIF)
+            texto(ax, x + 16, y0 + 64, "\n".join(partes), t, color_valor, SERIF,
+                  va="center", linespacing=0.95)
         else:
             texto_ajustado(ax, x + 16, y0 + 42, valor, dentro, 30, 20, 1, color=color_valor,
                            fuente=SERIF)
