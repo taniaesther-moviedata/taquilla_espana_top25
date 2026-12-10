@@ -32,7 +32,8 @@ from generar_boletin import (  # noqa: E402
     ALTO, ANCHO, BRONCE, CARDO, DIR_BOLETINES, FONDO, GRIS_TEXTO, HISTORICO,
     LAVANDA, LAVANDA_TEXTO, MARGEN, NEGRO, RAIZ, SERIF, TAN, ajustar, ajustar_caja, color_signo,
     etiqueta_finde,
-    fmt_cuota, fmt_entero, fmt_millones, fmt_pct, nueva_pagina, periodo_largo, preparar_datos,
+    fmt_cuota, fmt_entero, fmt_millones, fmt_pct, nota_finde, nueva_pagina, periodo_largo,
+    preparar_datos,
     tarjeta, texto,
 )
 
@@ -92,6 +93,10 @@ def fotograma(ax, b, c, t):
         texto(ax, MARGEN, 134 + dy,
               f"Taquilla en España · {periodo_largo(b.finde_inicio, b.finde_fin)}",
               19, GRIS_TEXTO, alpha=p)
+        # Festivo del fin de semana, si lo hay, en el hueco sobre las cifras clave.
+        nota = nota_finde(b.finde_inicio)
+        if nota:
+            texto(ax, MARGEN, 161 + dy, nota, 13.5, LAVANDA_TEXTO, peso="semibold", alpha=p)
 
     # ---- Cifras clave ----
     hueco = 16

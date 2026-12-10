@@ -32,6 +32,9 @@ import pandas as pd  # noqa: E402
 RAIZ = Path(__file__).resolve().parent.parent
 HISTORICO = RAIZ / "data" / "processed" / "top25_historico.csv"
 DIR_BOLETINES = RAIZ / "boletines"
+# Festivos, puentes o Día del Cine que caen en un fin de semana. Se anotan a
+# mano porque alteran la comparación con otros fines de semana (reglas, sección 5).
+FESTIVOS = RAIZ / "data" / "festivos_findes.csv"
 CLAVE = ["titulo_original", "distribuidora"]
 
 # ---------- Paleta de Tania ----------
@@ -132,6 +135,15 @@ def periodo_largo(ini, fin):
     if a.month == b.month:
         return f"{a.day} al {b.day} de {MESES[b.month - 1]} de {b.year}"
     return f"{a.day} de {MESES[a.month - 1]} al {b.day} de {MESES[b.month - 1]} de {b.year}"
+
+
+def nota_finde(finde_inicio):
+    """Devuelve la nota de festivo del fin de semana, o cadena vacía si no hay."""
+    if not FESTIVOS.exists():
+        return ""
+    notas = pd.read_csv(FESTIVOS, dtype=str)
+    fila = notas.loc[notas["finde_inicio"] == finde_inicio, "nota"]
+    return fila.iloc[0] if not fila.empty else ""
 
 
 # ---------- Datos ----------
@@ -401,10 +413,15 @@ def tarjeta(ax, x, y, w, h, relleno="white", borde=TAN):
                                        linewidth=1.2, edgecolor=borde, facecolor=relleno))
 
 
-def cabecera(ax, b, subtitulo=None):
+def cabecera(ax, b, subtitulo=None, con_festivo=False):
     texto(ax, MARGEN, 56, "Top 25 del fin de semana", 40, NEGRO, SERIF)
     texto(ax, MARGEN, 132, f"Fin de semana del {periodo_largo(b.finde_inicio, b.finde_fin)}",
           17, GRIS_TEXTO)
+    # El festivo va en una segunda línea, en el hueco que queda sobre el número 1;
+    # basta con la página 1, que es la que lleva las comparaciones.
+    nota = nota_finde(b.finde_inicio) if con_festivo else ""
+    if nota:
+        texto(ax, MARGEN, 158, nota, 13.5, LAVANDA_TEXTO, peso="semibold")
     if subtitulo:
         texto(ax, MARGEN, 178, subtitulo, 22, NEGRO, SERIF)
 
@@ -505,7 +522,7 @@ def tabla_ranking(ax, filas, y0, alto_fila, columnas, tam=13, distribuidora_deba
 # ---------- Páginas ----------
 def pagina_1(b):
     fig, ax = nueva_pagina()
-    cabecera(ax, b)
+    cabecera(ax, b, con_festivo=True)
     r = b.resumen
     lider = r["lider"]
 
